@@ -492,7 +492,7 @@ reportsRouter.get('/ads', asyncHandler(async (req, res) => {
     prisma.prospect.groupBy({ by: ['brandId'], where: { ...brandWhere, leadSource: 'meta_ads', createdAt: range, ...notSpam }, _count: true }),
     prisma.payment.findMany({
       where: { ...brandWhere, status: 'verified', createdAt: range, prospect: { leadSource: 'meta_ads' } },
-      select: { brandId: true, createdAt: true, prospect: { select: { id: true, status: true, dealValue: true } } },
+      select: { brandId: true, createdAt: true, prospect: { select: { id: true, status: true, dealValue: true, ...PAX_SELECT } } },
     }),
   ]).then(async ([brands, leads, payments]) => [brands, leads, await firstDeals(payments, range.gte)] as const);
   const spends = await Promise.all(brands.map((brand) => fetchAdSpend(withAdsToken(brand), from, to)));
@@ -502,6 +502,7 @@ reportsRouter.get('/ads', asyncHandler(async (req, res) => {
     const myDeals = deals.filter((d) => d.brandId === brand.id);
     const leadCount = leads.find((l) => l.brandId === brand.id)?._count ?? 0;
     const purchaseValue = myDeals.reduce((sum, d) => sum + num(d.prospect.dealValue), 0);
+    const jamaah = myDeals.reduce((sum, d) => sum + jamaahOf(d.prospect), 0);
     // Rasio hanya dihitung bila biaya dalam Rupiah (sama dengan nilai deal).
     const spend = ad.status === 'ok' && ad.currency === 'IDR' ? ad.spend : null;
     return {
@@ -515,9 +516,11 @@ reportsRouter.get('/ads', asyncHandler(async (req, res) => {
       spend,
       leads: leadCount,
       deals: myDeals.length,
+      jamaah,
       purchaseValue,
       cpl: spend && leadCount ? Math.round(spend / leadCount) : null,
       cac: spend && myDeals.length ? Math.round(spend / myDeals.length) : null,
+      cpj: spend && jamaah ? Math.round(spend / jamaah) : null,
       roas: spend ? Math.round((purchaseValue / spend) * 100) / 100 : null,
     };
   });
@@ -527,6 +530,7 @@ reportsRouter.get('/ads', asyncHandler(async (req, res) => {
     spend,
     leads: measured.reduce((sum, r) => sum + r.leads, 0),
     deals: measured.reduce((sum, r) => sum + r.deals, 0),
+    jamaah: measured.reduce((sum, r) => sum + r.jamaah, 0),
     purchaseValue: measured.reduce((sum, r) => sum + r.purchaseValue, 0),
     measuredBrands: measured.length,
     brands: rows.length,
@@ -535,11 +539,12 @@ reportsRouter.get('/ads', asyncHandler(async (req, res) => {
     ...totals,
     cpl: spend && totals.leads ? Math.round(spend / totals.leads) : null,
     cac: spend && totals.deals ? Math.round(spend / totals.deals) : null,
+    cpj: spend && totals.jamaah ? Math.round(spend / totals.jamaah) : null,
     roas: spend ? Math.round((totals.purchaseValue / spend) * 100) / 100 : null,
   };
   send(res, format, 'iklan-meta', { summary, rows }, {
-    header: ['Brand', 'Biaya iklan', 'Lead Meta Ads', 'Deal', 'Nilai purchase', 'CPL', 'CAC', 'ROAS', 'Keterangan'],
-    rows: rows.map((r) => [r.brand, r.spend ?? '', r.leads, r.deals, r.purchaseValue, r.cpl ?? '', r.cac ?? '', r.roas ?? '', r.status === 'not_configured' ? 'Ad account belum diatur' : r.message ?? '']),
+    header: ['Brand', 'Biaya iklan', 'Lead Meta Ads', 'Deal', 'Jamaah', 'Nilai purchase', 'CPL', 'CAC', 'Biaya per jamaah', 'ROAS', 'Keterangan'],
+    rows: rows.map((r) => [r.brand, r.spend ?? '', r.leads, r.deals, r.jamaah, r.purchaseValue, r.cpl ?? '', r.cac ?? '', r.cpj ?? '', r.roas ?? '', r.status === 'not_configured' ? 'Ad account belum diatur' : r.message ?? '']),
   });
 }));
 

@@ -79,9 +79,9 @@ type CsReport = {
   rows: { id: number; name: string; isActive: boolean; leads: number; handledNew: number; handledOld: number; deals: number; jamaah: number; dealValue: number; conversion: number; medianReplyMinutes: number | null; takenOver: number; openNow: number; overdueFollowups: number }[];
 };
 type SourcesReport = { total: number; rows: { source: string; label: string; leads: number; spam: number; deals: number; jamaah: number; lost: number; open: number; conversion: number; dealValue: number }[] };
-type AdsRow = { brandId: number; brand: string; status: 'ok' | 'not_configured' | 'error'; message: string | null; spend: number | null; leads: number; deals: number; purchaseValue: number; cpl: number | null; cac: number | null; roas: number | null };
+type AdsRow = { brandId: number; brand: string; status: 'ok' | 'not_configured' | 'error'; message: string | null; spend: number | null; leads: number; deals: number; jamaah: number; purchaseValue: number; cpl: number | null; cac: number | null; cpj: number | null; roas: number | null };
 type AdsReport = {
-  summary: { spend: number; leads: number; deals: number; purchaseValue: number; cpl: number | null; cac: number | null; roas: number | null; measuredBrands: number; brands: number };
+  summary: { spend: number; leads: number; deals: number; jamaah: number; purchaseValue: number; cpl: number | null; cac: number | null; cpj: number | null; roas: number | null; measuredBrands: number; brands: number };
   rows: AdsRow[];
 };
 type LostReport = {
@@ -409,7 +409,7 @@ function AdsView({ data }: { data: AdsReport }) {
         <StatCard label="Biaya iklan" value={rupiah(s.spend)} note={s.measuredBrands < s.brands ? `${s.measuredBrands} dari ${s.brands} brand terukur` : undefined} />
         <StatCard label="ROAS" value={roasText(s.roas)} note={`Nilai deal ${rupiah(s.purchaseValue)}`} />
         <StatCard label="Biaya per lead" value={money(s.cpl)} note={`${num(s.leads)} lead Meta Ads`} />
-        <StatCard label="Biaya per deal" value={money(s.cac)} note={`${num(s.deals)} deal`} />
+        <StatCard label="Biaya per jamaah" value={money(s.cpj)} note={`${num(s.jamaah)} jamaah · ${num(s.deals)} deal (${money(s.cac)}/deal)`} />
       </StatGrid>
       <ReportTable
         title="Per brand"
@@ -426,13 +426,15 @@ function AdsView({ data }: { data: AdsReport }) {
           { label: 'Biaya iklan', cell: (r) => money(r.spend), align: 'right' },
           { label: 'Lead', cell: (r) => num(r.leads), align: 'right' },
           { label: 'Deal', cell: (r) => num(r.deals), align: 'right' },
+          { label: 'Jamaah', cell: (r) => num(r.jamaah), align: 'right' },
           { label: 'Nilai deal', cell: (r) => rupiah(r.purchaseValue), align: 'right' },
           { label: 'Per lead', cell: (r) => money(r.cpl), align: 'right' },
           { label: 'Per deal', cell: (r) => money(r.cac), align: 'right' },
+          { label: 'Per jamaah', cell: (r) => money(r.cpj), align: 'right' },
           { label: 'ROAS', cell: (r) => <span className="font-semibold">{roasText(r.roas)}</span>, align: 'right' },
         ]}
       />
-      <p className="text-xs text-zinc-500">Lead dan deal dari prospek bersumber Meta Ads. Nilai deal = harga paket atau harga custom yang disepakati. Biaya dari Meta, diperbarui tiap 10 menit.</p>
+      <p className="text-xs text-zinc-500">Lead dan deal dari prospek bersumber Meta Ads. Nilai deal = harga paket atau harga custom yang disepakati. Jamaah = jumlah peserta di deal (deal tanpa data peserta dihitung 1). Biaya dari Meta, diperbarui tiap 10 menit.</p>
     </>
   );
 }
