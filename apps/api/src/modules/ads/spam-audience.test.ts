@@ -65,6 +65,14 @@ describe('Audiens spam Meta', () => {
     expect(error.message).toContain('(Meta #200/1815694: Permissions error)');
   });
 
+  it('subkode 1870090 (ketentuan belum disetujui) tidak disangka galat izin', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 403, json: async () => ({ error: { code: 200, error_subcode: 1870090, message: 'Permissions error' } }) })));
+    const error = await syncSpamAudience(1).catch((e) => e as Error);
+    expect(error.message).toMatch(/^Setujui Ketentuan Custom Audience/);
+    expect(error.message).not.toMatch(/ads_management/);
+    expect(error.message).toContain('(Meta #200/1870090: Permissions error)');
+  });
+
   it('galat Meta lain tetap memuat pesan aslinya', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 400, json: async () => ({ error: { code: 100, message: 'Invalid parameter' } }) })));
     await expect(syncSpamAudience(1)).rejects.toThrow('Permintaan ke Meta gagal. (Meta #100: Invalid parameter)');
