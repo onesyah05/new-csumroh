@@ -1,6 +1,6 @@
 import { DisconnectReason, proto, type WAMessage } from '@whiskeysockets/baileys';
 import { describe, expect, it } from 'vitest';
-import { classifyDisconnect, reconnectDelayMs } from './connection.js';
+import { classifyDisconnect, reconnectDelayMs, resolveWaVersion } from './connection.js';
 import { toMessageChange } from './messages.js';
 
 describe('Putus-sambung WhatsApp', () => {
@@ -16,6 +16,16 @@ describe('Putus-sambung WhatsApp', () => {
   it('jeda sambung ulang berlipat sampai 5 menit', () => {
     expect([0, 1, 2, 3].map(reconnectDelayMs)).toEqual([2_500, 5_000, 10_000, 20_000]);
     expect(reconnectDelayMs(20)).toBe(300_000);
+  });
+
+  it('versi klien: utamakan versi WhatsApp Web, jatuh ke versi Baileys bila gagal', async () => {
+    const web = async () => ({ version: [2, 3000, 1056633114] as [number, number, number], isLatest: true });
+    const baileys = async () => ({ version: [2, 3000, 1043857760] as [number, number, number], isLatest: true });
+    expect(await resolveWaVersion(web, baileys)).toEqual([2, 3000, 1056633114]);
+    const webGagal = async () => ({ version: [2, 3000, 1] as [number, number, number], isLatest: false });
+    expect(await resolveWaVersion(webGagal, baileys)).toEqual([2, 3000, 1043857760]);
+    const webMelempar = async () => { throw new Error('jaringan'); };
+    expect(await resolveWaVersion(webMelempar, baileys)).toEqual([2, 3000, 1043857760]);
   });
 });
 

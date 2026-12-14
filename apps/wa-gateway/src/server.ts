@@ -11,6 +11,7 @@ import QRCode from 'qrcode';
 import makeWASocket, {
   Browsers,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   useMultiFileAuthState,
   downloadMediaMessage,
   normalizeMessageContent,
@@ -22,7 +23,7 @@ import makeWASocket, {
 import { z } from 'zod';
 import { addLidMappings, normalizePhone, toGatewayCall, toGatewayContact, toGatewayMessage, toMessageChange, type HistoryContact } from './messages.js';
 import { editMessage, type EditSocket } from './edit.js';
-import { classifyDisconnect, reconnectDelayMs } from './connection.js';
+import { classifyDisconnect, reconnectDelayMs, resolveWaVersion } from './connection.js';
 import { acquireInstanceLock } from './instance-lock.js';
 import { declaredMediaBytes, exceedsMediaLimit, MAX_INBOUND_MEDIA_BYTES } from './media-limits.js';
 import { Outbox, type OutboxItem, type SendResult } from './outbox.js';
@@ -187,7 +188,7 @@ async function startSession(brandId: number) {
   const authPath = path.join(sessionsRoot, `brand_${brandId}`);
   await mkdir(authPath, { recursive: true });
   const { state, saveCreds } = await useMultiFileAuthState(authPath);
-  const { version } = await fetchLatestBaileysVersion();
+  const version = await resolveWaVersion(() => fetchLatestWaWebVersion(), () => fetchLatestBaileysVersion());
   const lidPnMap = new Map<string, string>();
   lidPnMaps.set(brandId, lidPnMap);
   const socket = makeWASocket({

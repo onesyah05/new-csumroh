@@ -25,3 +25,21 @@ const MAX_DELAY_MS = 5 * 60_000;
 export function reconnectDelayMs(attempt: number) {
   return Math.min(BASE_DELAY_MS * 2 ** Math.max(0, attempt), MAX_DELAY_MS);
 }
+
+type WaVersion = [number, number, number];
+type VersionResult = { version: WaVersion; isLatest: boolean };
+
+/**
+ * Versi klien yang dikirim ke WhatsApp. Utamakan versi WhatsApp Web terkini; versi dari repo Baileys bisa tertinggal,
+ * dan WhatsApp menolak versi lama dengan kode 405 "Connection Failure" (kejadian 1 Desember 2026). Bila versi Web
+ * gagal diambil, pakai versi Baileys.
+ */
+export async function resolveWaVersion(fetchWeb: () => Promise<VersionResult>, fetchBaileys: () => Promise<VersionResult>): Promise<WaVersion> {
+  try {
+    const web = await fetchWeb();
+    if (web.isLatest) return web.version;
+  } catch {
+    // jatuh ke versi Baileys
+  }
+  return (await fetchBaileys()).version;
+}
