@@ -18,6 +18,17 @@ export function classifyDisconnect(code?: number): { kind: DisconnectKind; perma
   return { kind: 'connection_lost', permanent: false, clearCredentials: false };
 }
 
+/**
+ * Isi `error.data` dari putus koneksi, untuk log diagnosis (maks. 500 karakter). Bentuknya dua macam: node lengkap
+ * ({ tag, attrs, content }) untuk stream:error, atau atribut node langsung untuk `<failure>` dari server.
+ */
+export function describeDisconnectData(data: unknown): string | undefined {
+  if (!data || typeof data !== 'object') return undefined;
+  const node = data as { tag?: unknown; attrs?: unknown; content?: unknown };
+  const shape = typeof node.tag === 'string' ? { tag: node.tag, attrs: node.attrs, content: node.content } : { attrs: data };
+  return JSON.stringify(shape).slice(0, 500);
+}
+
 const BASE_DELAY_MS = 2_500;
 const MAX_DELAY_MS = 5 * 60_000;
 

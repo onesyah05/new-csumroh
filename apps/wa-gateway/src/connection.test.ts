@@ -1,6 +1,6 @@
 import { DisconnectReason, proto, type WAMessage } from '@whiskeysockets/baileys';
 import { describe, expect, it } from 'vitest';
-import { classifyDisconnect, reconnectDelayMs, resolveWaVersion } from './connection.js';
+import { classifyDisconnect, describeDisconnectData, reconnectDelayMs, resolveWaVersion } from './connection.js';
 import { toMessageChange } from './messages.js';
 
 describe('Putus-sambung WhatsApp', () => {
@@ -26,6 +26,17 @@ describe('Putus-sambung WhatsApp', () => {
     expect(await resolveWaVersion(webGagal, baileys)).toEqual([2, 3000, 1043857760]);
     const webMelempar = async () => { throw new Error('jaringan'); };
     expect(await resolveWaVersion(webMelempar, baileys)).toEqual([2, 3000, 1043857760]);
+  });
+
+  it('detail putus: node stream:error maupun atribut <failure> tercatat', () => {
+    const streamError = { tag: 'stream:error', attrs: { code: '503' } };
+    expect(describeDisconnectData(streamError)).toBe('{"tag":"stream:error","attrs":{"code":"503"}}');
+    // <failure>: Baileys mengirim node.attrs langsung sebagai data (tanpa tag), dulu tercatat "{}".
+    expect(describeDisconnectData({ reason: '401', location: 'frc' })).toBe('{"attrs":{"reason":"401","location":"frc"}}');
+    expect(describeDisconnectData({})).toBe('{"attrs":{}}');
+    expect(describeDisconnectData(undefined)).toBeUndefined();
+    expect(describeDisconnectData('teks')).toBeUndefined();
+    expect(describeDisconnectData({ tag: 'x', attrs: { a: 'y'.repeat(600) } })?.length).toBe(500);
   });
 });
 
