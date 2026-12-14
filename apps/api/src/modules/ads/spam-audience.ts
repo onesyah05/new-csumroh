@@ -28,7 +28,8 @@ function explain(error: MetaError | undefined) {
   const message = error?.message ?? '';
   const detail = metaDetail(error);
   if (error?.code === 190) return `Access token Meta kedaluwarsa atau tidak valid.${detail}`;
-  if (/terms|ketentuan|tos/i.test(message)) return `Setujui Ketentuan Custom Audience di Ads Manager (Audiens → Buat audiens khusus) terlebih dulu.${detail}`;
+  // 1870090 = "Custom Audience Terms Not Accepted"; Meta mengirimnya sebagai #200 dengan pesan "Permissions error".
+  if (error?.error_subcode === 1870090 || /terms|ketentuan|tos/i.test(message)) return `Setujui Ketentuan Custom Audience di Ads Manager (Audiens → Buat audiens khusus) terlebih dulu.${detail}`;
   if (error?.code === 200 || error?.code === 10 || /permission|ads_management/i.test(message)) {
     return `Token belum punya izin ads_management untuk ad account ini. Hubungkan ulang Meta dan izinkan "kelola iklan".${detail}`;
   }
