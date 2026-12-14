@@ -57,6 +57,19 @@ describe('Audiens spam Meta', () => {
     await expect(syncSpamAudience(1)).rejects.toThrow(/Ketentuan Custom Audience/);
   });
 
+  it('galat izin menyertakan kode & pesan asli Meta', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 403, json: async () => ({ error: { code: 200, error_subcode: 1815694, message: 'Permissions error' } }) })));
+    const error = await syncSpamAudience(1).catch((e) => e as Error);
+    expect(error).toBeInstanceOf(SpamAudienceError);
+    expect(error.message).toMatch(/izin ads_management/);
+    expect(error.message).toContain('(Meta #200/1815694: Permissions error)');
+  });
+
+  it('galat Meta lain tetap memuat pesan aslinya', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 400, json: async () => ({ error: { code: 100, message: 'Invalid parameter' } }) })));
+    await expect(syncSpamAudience(1)).rejects.toThrow('Permintaan ke Meta gagal. (Meta #100: Invalid parameter)');
+  });
+
   it('tandai/batal spam menambah/menghapus satu nomor hanya bila audiens sudah ada', async () => {
     const fetchMock = vi.fn(async (url: string, init: RequestInit) => { calls.push({ url, init }); return ok({ num_received: 1 }); });
     vi.stubGlobal('fetch', fetchMock);

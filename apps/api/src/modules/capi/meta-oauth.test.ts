@@ -46,6 +46,23 @@ beforeEach(() => {
 
 // Impor pertama memuat rantai modul besar (ad-insights, reports): beri waktu lebih.
 describe('meta oauth', { timeout: 30_000 }, () => {
+  it('daftar akun iklan tetap terambil tanpa izin business_management (tanpa nama bisnis)', async () => {
+    const { listAdAccounts } = await load();
+    mocks.fetch
+      .mockResolvedValueOnce(jsonResponse({ error: { code: 100, message: '(#100) Requires business_management permission to access the field.' } }, false, 400))
+      .mockResolvedValueOnce(jsonResponse({ data: [{ account_id: '1427335835238896', name: 'Hana Ads', account_status: 1 }] }));
+    expect(await listAdAccounts('TOKEN')).toEqual([{ id: '1427335835238896', name: 'Hana Ads', status: 1, businessName: null }]);
+    expect(String(mocks.fetch.mock.calls[0]![0])).toContain('business%7Bname%7D');
+    expect(String(mocks.fetch.mock.calls[1]![0])).not.toContain('business');
+  });
+
+  it('daftar akun iklan: galat lain tidak diulang dan diteruskan', async () => {
+    const { listAdAccounts } = await load();
+    mocks.fetch.mockResolvedValueOnce(jsonResponse({ error: { code: 190, message: 'Session has expired' } }, false, 400));
+    await expect(listAdAccounts('TOKEN')).rejects.toThrow('Session has expired');
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+  });
+
   it('safeReturnPath hanya menerima path internal', async () => {
     const { safeReturnPath } = await load();
     expect(safeReturnPath('/brands/3?tab=meta')).toBe('/brands/3?tab=meta');

@@ -17,12 +17,22 @@ const BATCH = 10_000;
 
 export class SpamAudienceError extends Error {}
 
+/** Kode & pesan asli Meta, agar penyebab sebenarnya terlihat di balik petunjuk yang diterjemahkan. */
+function metaDetail(error: MetaError | undefined) {
+  if (!error?.code && !error?.message) return '';
+  const code = error.code ? `#${error.code}${error.error_subcode ? `/${error.error_subcode}` : ''}` : '';
+  return ` (Meta ${code}${code && error.message ? ': ' : ''}${error.message ?? ''})`.slice(0, 400);
+}
+
 function explain(error: MetaError | undefined) {
   const message = error?.message ?? '';
-  if (error?.code === 190) return 'Access token Meta kedaluwarsa atau tidak valid.';
-  if (/terms|ketentuan|tos/i.test(message)) return 'Setujui Ketentuan Custom Audience di Ads Manager (Audiens → Buat audiens khusus) terlebih dulu.';
-  if (error?.code === 200 || error?.code === 10 || /permission|ads_management/i.test(message)) return 'Token belum punya izin ads_management untuk ad account ini.';
-  return message ? `Meta: ${message}` : 'Permintaan ke Meta gagal.';
+  const detail = metaDetail(error);
+  if (error?.code === 190) return `Access token Meta kedaluwarsa atau tidak valid.${detail}`;
+  if (/terms|ketentuan|tos/i.test(message)) return `Setujui Ketentuan Custom Audience di Ads Manager (Audiens → Buat audiens khusus) terlebih dulu.${detail}`;
+  if (error?.code === 200 || error?.code === 10 || /permission|ads_management/i.test(message)) {
+    return `Token belum punya izin ads_management untuk ad account ini. Hubungkan ulang Meta dan izinkan "kelola iklan".${detail}`;
+  }
+  return detail ? `Permintaan ke Meta gagal.${detail}` : 'Permintaan ke Meta gagal.';
 }
 
 async function graph(token: string, path: string, init: { method: 'POST' | 'DELETE'; body: Record<string, string> }) {

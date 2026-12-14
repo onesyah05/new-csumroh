@@ -104,16 +104,26 @@ export function refreshLongLivedToken(currentToken: string) {
 export type MetaAdAccount = { id: string; name: string; status: number | null; businessName: string | null };
 
 /** Akun iklan yang dapat diakses token (untuk dipilih, tanpa mengetik ID). */
-export async function listAdAccounts(token: string): Promise<MetaAdAccount[]> {
-  const params = new URLSearchParams({ fields: 'account_id,name,account_status,business{name}', limit: '100' });
+type AdAccountsResponse = {
+  data?: { account_id?: string; name?: string; account_status?: number; business?: { name?: string } }[];
+  error?: { code?: number; message?: string };
+};
+
+async function fetchAdAccounts(token: string, fields: string) {
+  const params = new URLSearchParams({ fields, limit: '100' });
   const response = await fetch(`${GRAPH()}/me/adaccounts?${params}`, {
     headers: { Authorization: `Bearer ${token}` },
     signal: AbortSignal.timeout(15_000),
   });
-  const data = (await response.json().catch(() => ({}))) as {
-    data?: { account_id?: string; name?: string; account_status?: number; business?: { name?: string } }[];
-    error?: { message?: string };
-  };
+  return { response, data: (await response.json().catch(() => ({}))) as AdAccountsResponse };
+}
+
+export async function listAdAccounts(token: string): Promise<MetaAdAccount[]> {
+  let { response, data } = await fetchAdAccounts(token, 'account_id,name,account_status,business{name}');
+  // Nama Business Manager butuh izin business_management; tanpa izin itu daftar akun tetap diambil tanpa nama bisnis.
+  if (!response.ok && /business_management/i.test(data.error?.message ?? '')) {
+    ({ response, data } = await fetchAdAccounts(token, 'account_id,name,account_status'));
+  }
   if (!response.ok) throw new HttpError(422, data.error?.message ?? `Meta menolak daftar akun iklan (${response.status}).`);
   return (data.data ?? [])
     .filter((row) => row.account_id)
