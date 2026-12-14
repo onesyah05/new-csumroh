@@ -23,7 +23,7 @@ import makeWASocket, {
 import { z } from 'zod';
 import { addLidMappings, normalizePhone, toGatewayCall, toGatewayContact, toGatewayMessage, toMessageChange, type HistoryContact } from './messages.js';
 import { editMessage, type EditSocket } from './edit.js';
-import { classifyDisconnect, reconnectDelayMs, resolveWaVersion } from './connection.js';
+import { classifyDisconnect, describeDisconnectData, reconnectDelayMs, resolveWaVersion } from './connection.js';
 import { acquireInstanceLock } from './instance-lock.js';
 import { declaredMediaBytes, exceedsMediaLimit, MAX_INBOUND_MEDIA_BYTES } from './media-limits.js';
 import { Outbox, type OutboxItem, type SendResult } from './outbox.js';
@@ -246,10 +246,8 @@ async function startSession(brandId: number) {
         reconnectAttempts.set(brandId, attempt + 1);
         const delay = kind === 'restart' ? 1_000 : reconnectDelayMs(attempt);
         // Alasan teks dari WhatsApp (mis. "Stream Errored (…)") untuk mendiagnosis putus berulang.
-        const error = lastDisconnect?.error as (Error & { data?: { tag?: string; attrs?: unknown; content?: unknown } }) | undefined;
-        const detail = error?.data && typeof error.data === 'object'
-          ? JSON.stringify({ tag: error.data.tag, attrs: error.data.attrs, content: error.data.content }).slice(0, 500)
-          : undefined;
+        const error = lastDisconnect?.error as (Error & { data?: unknown }) | undefined;
+        const detail = describeDisconnectData(error?.data);
         logger.warn({ brandId, code, reason: error?.message, detail, attempt: attempt + 1, delay }, 'WhatsApp connection closed; reconnecting');
         const timer = setTimeout(() => void startSession(brandId), delay);
         reconnectTimers.set(brandId, timer);
